@@ -35,8 +35,8 @@ INPUT_ORDER = [
 ]
 
 
-def scan_statements(path):
-    """Return {start_line: (end_line, text)} for every assertion statement."""
+def scan_statements(path, only_assertions=True):
+    """Return {start_line: (end_line, text)} for top-level statements."""
     out = {}
     with open(path, 'r', encoding='utf-8', errors='surrogateescape') as stream:
         text = stream.read()
@@ -76,7 +76,7 @@ def scan_statements(path):
             continue
         if ch == '(':
             if depth == 0:
-                start = i if ASSERT_START.match(text[i:i + 16]) else None
+                start = (i if ASSERT_START.match(text[i:i + 16]) else None) if only_assertions else i
                 start_line = line
             depth += 1
             i += 1

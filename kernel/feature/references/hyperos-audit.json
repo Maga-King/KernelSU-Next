@@ -1,18 +1,42 @@
 {
   "id": "hyperos",
-  "sha256": "08b7bb99cda050663007419e2de3e7cfc457454d6011fbcb71f5a04d2254b931",
-  "bytes": 3094720,
+  "sha256": "6d28c0b69c09a19d4f3de063463dea3d55fa3a0722bd9cc9d3af14e462138110",
+  "bytes": 3094384,
   "policy_version": 30,
   "vendor_mapping_version": "202404",
-  "stock_permissions_preserved": true,
-  "assertion_statements_removed_from_source": 1507,
-  "runtime_compile_disable_neverallow": false,
-  "permissive_domains": 50,
+  "classes": 108,
+  "access_vector_table_entries": 183630,
+  "source_build": "Xiaomi madrid/M154FF, HyperOS OS4.0.31.0.XEOCNXM, Android 17",
+  "source_method": "Read-only capture of the ten CIL files firmware init feeds to secilc; every file matched its device-side SHA-256. See hyperos-madrid-20261129-validation.json.",
+  "scope": "query view only; the kernel never loads this file",
+  "recipe": {
+    "documented_in": "kernel/feature/static-reference-README.txt",
+    "assertion_statements_removed_from_source": 1507,
+    "permissive_markers_removed": 50,
+    "process_execmem_removed_from": [
+      "system_server",
+      "system_server_startup"
+    ],
+    "grants_preserved_otherwise": true,
+    "runtime_compile_disable_neverallow": false
+  },
+  "device_facts_not_carried_by_this_file": {
+    "permissive_domains": 50,
+    "permissive_domains_include": [
+      "system_server",
+      "system_app",
+      "platform_app",
+      "priv_app",
+      "priv_app_36",
+      "radio",
+      "audioserver",
+      "cameraserver"
+    ],
+    "note": "The ROM marks these domains permissive and the running kernel audits rather than blocks their denials. The reference drops the markers on purpose, so a query answered from it does not report AVD_FLAGS_PERMISSIVE for them."
+  },
   "root_injected_types": [],
   "readback": true,
   "roundtrip": true,
-  "source_build": "Xiaomi madrid/M154FF, HyperOS OS4.0.31.0.XEOCNXM, Android 17",
-  "source_method": "Read-only capture of the ten CIL files firmware init feeds to secilc; every file matched its device-side SHA-256. See hyperos-madrid-20261129-validation.json.",
   "supersedes": {
     "record": "hyperos-dna-hyper-audit.json",
     "sha256": "f01b6c9834ff56b5754a20bafb1247708e334d5a36eaf95c6b435c46b506b1db",
@@ -23,7 +47,7 @@
   "build_record": "hyperos-madrid-20261129-wash.json",
   "compile_command": [
     "toolchain/bin/secilc",
-    "washed/system/etc/selinux/plat_sepolicy.cil",
+    "view/system/etc/selinux/plat_sepolicy.cil",
     "-m",
     "-M",
     "true",
@@ -31,86 +55,80 @@
     "-v",
     "-c",
     "30",
-    "washed/system/etc/selinux/mapping/202404.cil",
+    "view/system/etc/selinux/mapping/202404.cil",
     "-o",
     "hyperos.policy",
     "-f",
     "/dev/null",
-    "washed/system/etc/selinux/mapping/202404.compat.cil",
-    "washed/system_ext/etc/selinux/system_ext_sepolicy.cil",
-    "washed/system_ext/etc/selinux/mapping/202404.cil",
-    "washed/system_ext/etc/selinux/mapping/202404.compat.cil",
-    "washed/product/etc/selinux/product_sepolicy.cil",
-    "washed/product/etc/selinux/mapping/202404.cil",
-    "washed/vendor/etc/selinux/plat_pub_versioned.cil",
-    "washed/vendor/etc/selinux/vendor_sepolicy.cil"
+    "view/system/etc/selinux/mapping/202404.compat.cil",
+    "view/system_ext/etc/selinux/system_ext_sepolicy.cil",
+    "view/system_ext/etc/selinux/mapping/202404.cil",
+    "view/system_ext/etc/selinux/mapping/202404.compat.cil",
+    "view/product/etc/selinux/product_sepolicy.cil",
+    "view/product/etc/selinux/mapping/202404.cil",
+    "view/vendor/etc/selinux/plat_pub_versioned.cil",
+    "view/vendor/etc/selinux/vendor_sepolicy.cil"
   ],
   "inputs": [
     {
       "path": "system/etc/selinux/plat_sepolicy.cil",
       "captured_sha256": "8be91bf28cbefad3fc4bf556f5baa6de3d027a8cd86247b9317411b056b1e6df",
-      "washed_sha256": "e75123578019bea012aadffde7a9b2a940eabe05cab6800685d6c9832f0be6f2",
-      "assertions_removed": 833
+      "assertions_removed": 833,
+      "permissive_markers_removed": 0,
+      "execmem_edits": 1
     },
     {
       "path": "system/etc/selinux/mapping/202404.cil",
       "captured_sha256": "a5f6b060114f66b0190b05815c42d993f4c8a98a843ed9205fdaf0d7a5ca5974",
-      "washed_sha256": "a5f6b060114f66b0190b05815c42d993f4c8a98a843ed9205fdaf0d7a5ca5974",
       "assertions_removed": 0
     },
     {
       "path": "system/etc/selinux/mapping/202404.compat.cil",
       "captured_sha256": "801ad38741a5a078e4795feef41dfc6f44fef23d083ee08e4d5095f074b8f344",
-      "washed_sha256": "801ad38741a5a078e4795feef41dfc6f44fef23d083ee08e4d5095f074b8f344",
       "assertions_removed": 0
     },
     {
       "path": "system_ext/etc/selinux/system_ext_sepolicy.cil",
       "captured_sha256": "3aa9dce04234e81543fd396409e13ee4db798436372fe1278edf2e37bb51f853",
-      "washed_sha256": "393bec5384f241505c25ffd40047838cd2d0a43cbadb1dcaf225805edd6bb99c",
       "assertions_removed": 55
     },
     {
       "path": "system_ext/etc/selinux/mapping/202404.cil",
       "captured_sha256": "38da4cf88c0f1aca12438e3745f6934a65812587be85618bf8b648bf3309ae12",
-      "washed_sha256": "38da4cf88c0f1aca12438e3745f6934a65812587be85618bf8b648bf3309ae12",
       "assertions_removed": 0
     },
     {
       "path": "system_ext/etc/selinux/mapping/202404.compat.cil",
       "captured_sha256": "b4d844057f2c4d585981e10d6ed092857419bb0c87e6ec524d2a613a6b725428",
-      "washed_sha256": "b4d844057f2c4d585981e10d6ed092857419bb0c87e6ec524d2a613a6b725428",
       "assertions_removed": 0
     },
     {
       "path": "product/etc/selinux/product_sepolicy.cil",
       "captured_sha256": "103ee85629eb8caaa75820420e888a19bf6617a436014bb41caec2c2243b3f42",
-      "washed_sha256": "4403db7544b327bf307a27fcb1ce059f7a8cac0182147e6c99f56d631f0559ed",
       "assertions_removed": 1
     },
     {
       "path": "product/etc/selinux/mapping/202404.cil",
       "captured_sha256": "9eafa4355e2474c062fad49e81df66ffd67e01ef8904b23bffb2eded9b585838",
-      "washed_sha256": "9eafa4355e2474c062fad49e81df66ffd67e01ef8904b23bffb2eded9b585838",
       "assertions_removed": 0
     },
     {
       "path": "vendor/etc/selinux/plat_pub_versioned.cil",
       "captured_sha256": "c193e2419d08b7b577c8ac25106685e86cc8a388f03a2897a0611177289c7525",
-      "washed_sha256": "76b7ca355b89df523a6b2e6026bde49a49c70741963641828afff24591dc7f63",
       "assertions_removed": 65
     },
     {
       "path": "vendor/etc/selinux/vendor_sepolicy.cil",
       "captured_sha256": "2ef1652d746701835828a7d943e6849fa6c83756ddacacf93f67a01fa7b71a18",
-      "washed_sha256": "8b6d5c8e080c0d147774d5a6d95dd4d31eba5968405480e90f1baa456f54fb39",
-      "assertions_removed": 553
+      "assertions_removed": 553,
+      "permissive_markers_removed": 50,
+      "execmem_edits": 1
     }
   ],
   "not_verified": [
     "No device was booted with this reference and it is never loaded as the enforcement policy.",
     "The binary the device actually loaded at runtime was not captured or compared.",
     "The captured partitions were not authenticated against an OEM-signed OTA or an external trust root.",
-    "No detector APK was installed or executed against this file."
+    "No detector APK was installed or executed against this file, so its labels after this change are unknown."
   ]
 }

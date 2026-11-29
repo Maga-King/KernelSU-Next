@@ -18,10 +18,10 @@
     },
     "hyperos": {
       "path": "kernel/feature/references/hyperos.policy",
-      "sha256": "08b7bb99cda050663007419e2de3e7cfc457454d6011fbcb71f5a04d2254b931",
-      "bytes": 3094720,
+      "sha256": "6d28c0b69c09a19d4f3de063463dea3d55fa3a0722bd9cc9d3af14e462138110",
+      "bytes": 3094384,
       "policy_version": 30,
-      "description": "HyperOS 4 Android 17 madrid/M154FF OS4.0.31.0.XEOCNXM, washed from the captured partition CIL (1,507 failing assertions dropped, no grant changed) and compiled with neverallow checks enabled"
+      "description": "HyperOS 4 Android 17 madrid/M154FF OS4.0.31.0.XEOCNXM query view: 1,507 failing assertions dropped, 50 permissive markers and system-service execmem removed, all other grants kept, compiled with neverallow checks enabled"
     }
   }
 }

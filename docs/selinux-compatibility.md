@@ -41,25 +41,36 @@ SELinux 状态值。采集的是分区源文件，未导出本次启动的活动
 | vendor 映射 | `202504` | `202404` |
 | 具体类型数 | 4,458 | 5,841（比旧文件多 1,385 个该机器已有的类型） |
 | 策略格式 | v30 | v30（固件 init 传 `-c 30`；内核报告的 33 是上限） |
-| permissive 域 | 0 | 50（该固件自带，含 `system_server`、`system_app`、`platform_app`、`priv_app`） |
+| permissive 域 | 0 | 0（该固件实际有 50 个，按配方删除标记，见下） |
 | 编译检查 | 当时未启用 `neverallow` 检查 | 启用断言检查，退出码 0，无失败位置 |
 
 ### 清洗做了什么，没做什么
 
 未改动的十份 CIL 启用断言检查后，在 1,507 个源码位置报告
-1,403 个 `neverallow` 和 104 个 `neverallowx` 失败。清洗只删除这 1,507 条断言语句，不改任何
-授权：`allow`、`allowxperm`、类型、属性、类、权限、角色、用户、布尔、`genfscon`、上下文、
-约束语句的数量与顺序逐条核对未变（语句总数 121,749 → 120,242）。这些断言本身不进入二进制——
-固件 init 给 secilc 的正是 `-N`，设备跑的就是不加断言检查的那套授权。
+1,403 个 `neverallow` 和 104 个 `neverallowx` 失败。第一步只删除这 1,507 条断言语句：`allow`、
+`allowxperm`、类型、属性、类、权限、角色、用户、布尔、`genfscon`、上下文、约束语句的数量与
+顺序逐条核对未变（语句总数 121,749 → 120,242）。这些断言本身不进入二进制——固件 init 给 secilc
+的正是 `-N`，设备跑的就是不加断言检查的那套授权。
 
-反过来的做法（删掉违规授权让断言成立）需要裁掉 19,314 条不同的 `allow` 语句，涉及 48,524
-处反例引用。那会改变内核实际执行的授权，让参考与它描述的 ROM 不一致，也没有证据说明哪个厂商
-服务可以放弃这些授权，因此没有采用。
+第二步是 `kernel/feature/static-reference-README.txt` 里既定配方的查询视图部分：
 
-同一次构建对原样输入加 `-N` 得到的二进制可作为对照：访问向量表条目（183,630）、类（108）、
-角色（4）、用户（1）、策略能力、permissive 域（50）完全相同。差别只有一处：secilc 只在某条
-被编译的规则引用某个 `typeattribute` 时才把它写进二进制，本构建有 11 个属性只被删掉的断言引用，
-所以成品里没有它们，类型与属性总数 6,618 → 6,607。没有任何授权、类或权限因此改变。
+- 删除全部 50 条 `(typepermissive …)`，这样从参考回答的查询不会带上 `AVD_FLAGS_PERMISSIVE`；
+- 删除 `system_server`、`system_server_startup` 的 `process:execmem`，保留应用与 JIT 域（含
+  `app_zygote`、`webview_zygote`、`zygote`）的同一权限。
+
+这两步之外没有改动：成品与第一步结果相比，`allow` 组合零增删，除 `execmem` 外零权限变化；
+访问向量表条目仍是 183,630，类仍是 108，类到权限映射与 6 个 policy capability 不变。该固件确实
+把这 50 个域设为 permissive（含 `system_server`、`system_app`、`platform_app`、`priv_app`），
+这份事实完整记在[清洗记录](../kernel/feature/references/hyperos-madrid-20261129-wash.json)的
+`device_facts_not_in_this_file` 里。
+
+第三步是权衡后**没有做**的：删掉违规授权让断言成立。那需要裁掉 19,314 条不同的 `allow` 语句、
+涉及 48,524 处反例引用，会连 `init` 写属性这类平台级规则一起删掉；设备本来就不受这些断言约束，
+删掉只会让参考与它描述的 ROM 不一致。因此保留授权、删除断言。
+
+同一次构建对原样输入加 `-N` 得到的二进制可作为对照：类（108）、角色（4）、用户（1）、策略能力、
+访问向量表条目数完全相同。差别是三处已说明的删除（11 个断言专用属性、50 个 permissive 标记、
+2 个 `execmem` 权限），没有任何授权规则被增删。
 
 ### 为什么这个文件适合做查询参考
 
@@ -77,19 +88,25 @@ CIL 逐字节相同、元数据逐项相同。
 
 ### 这份文件与四个检测报告的关系
 
-检测器读的是**正在运行的活动策略**，静态参考只在查询路径上参与回答；换文件不会改变 enforcing
-状态，也不会改变某个应用能否切域。下面的值都是从成品二进制反编译后查的，不是从 CIL 文本推的：
+先分清两件事。**检测器读的是正在运行的活动策略**，不是这个文件；四份样本都跑在应用域里，而
+应用域对 `selinuxfs` 没有任何权限（平台 neverallow），读不到 policy 二进制、permissive 表或
+`/access`。所以换参考文件**不会**改变检测器从系统里读到的任何一项。这个文件能影响的只有一处：
+模块或 root 侧通过 KSU 的查询入口问“某域能做某操作吗”时，答案来自这里。
 
-| 报告里可能看到的项 | 本文件的对应事实 |
-| --- | --- |
-| Maple「SELinux状态来源被拒绝」 | `untrusted_app` 与各版本应用域对 `selinuxfs` 没有任何权限（平台 neverallow 如此）；`priv_app`、`platform_app`、`system_app` 可 `read/open/getattr`，`system_server`、`zygote`、`app_zygote` 另有写权限。旧文件同样如此，差别在旧文件没有这台机器的类型。 |
-| Maple「网络链路边界特征」/「网络邻居边界特征」 | 应用域的 `netlink_route_socket` 权限随域不同：`untrusted_app` 无 `nlmsg_getneigh`，`untrusted_app_25/27/29/30/34` 有，`platform_app`、`system_app`、`radio`、`system_server` 还多 `nlmsg_readpriv`。这是该固件的取值，参考原样保留。 |
-| Maple「系统服务可执行内存授权」 | 持有 `process:execmem` 的域里包含 `system_server`、`app_zygote`、`cameraserver` 等；这是 ROM 的授权，不是参考添加的。 |
-| Hunter「SELinux is closed」、Duck「强制执行模式」 | 属于运行状态，不由参考决定。此次采集的 `enforce` 为 1，但该固件把 50 个域设为 permissive（含 `system_server`、`priv_app`、`platform_app`、`system_app`、`radio`、`audioserver`、`cameraserver`），这些域的拒绝只审计不拦截。 |
-| Maple「检测到Selinux修改（侧信道）」、Duck「策略偏差」 | 参考里没有任何 KSU、SUSFS、Magisk、APatch 命名的类型或属性，也没有 permissive 的 `su`；`su` 类型存在但不 permissive。这部分由模块与 ROM 决定，不由本文件决定。 |
+下面的值都是从成品二进制反编译后查的，不是从 CIL 文本推的：
 
-不能从这个文件推断的事项仍然成立：没有在同一构建上对比应用启动与切域结果，没有记录拒绝日志，
-也没有检测器的原始报告。参考文件能改善的只是“查询能否答对”，不是“检测器会不会报某项”。
+| 报告里可能看到的项 | 本文件的对应事实 | 参考能做/不能做的 |
+| --- | --- | --- |
+| Maple「SELinux状态来源被拒绝」 | `untrusted_app` 与各版本应用域对 `selinuxfs` 没有任何权限（平台 neverallow 如此）；`priv_app`、`platform_app`、`system_app` 可 `read/open/getattr`，`system_server`、`zygote`、`app_zygote` 另有写权限。旧文件同样如此，差别在旧文件没有这台机器的类型。 | 参考改不了应用能否读到 selinuxfs。 |
+| Maple「网络链路边界特征」/「网络邻居边界特征」 | 应用域的 `netlink_route_socket` 权限随域不同：`untrusted_app` 无 `nlmsg_getneigh`，`untrusted_app_25/27/29/30/34` 有，`platform_app`、`system_app`、`radio`、`system_server` 还多 `nlmsg_readpriv`。这是该固件的取值，参考原样保留。 | 这两项由内核与活动策略决定；从参考删这些授权只会让模块的查询答错，检测器看不到差别。 |
+| Maple「系统服务可执行内存授权」 | 参考里 `system_server`、`system_server_startup` 已无 `process:execmem`，应用与 `app_zygote` 等 JIT 域仍保留。设备实际策略里两者都有——那是 ROM 的授权，记录在清洗记录中。 | 只影响“问参考”时的答案；不改变 system_server 进程里已映射的可执行内存。 |
+| Hunter「SELinux is closed」、Duck「强制执行模式」 | 属于运行状态，不由参考决定。此次采集的 `enforce` 为 1，但该固件把 50 个域设为 permissive（含 `system_server`、`priv_app`、`platform_app`、`system_app`、`radio`、`audioserver`、`cameraserver`），这些域的拒绝只审计不拦截。参考删掉了这些标记，设备侧没有变。 | 参考删标记只影响查询返回的 permissive 标志；enforcing 状态与逐域拦截仍然由设备决定。 |
+| Maple「检测到Selinux修改（侧信道）」、Duck「策略偏差」 | 参考里没有任何 KSU、SUSFS、Magisk、APatch 命名的类型或属性，也没有 permissive 的 `su`；`su` 类型存在但不 permissive。 | 参考不是侧信道的来源；这项由模块与内核决定。 |
+
+这段结论要一起看：**把 permissive 标记和系统服务 execmem 从参考里删掉，是让查询视图干净，不是
+让设备上的拦截生效**。设备侧的那 50 个 permissive 域还在，`system_server` 仍有 execmem。要让
+检测器看到的信号减少，只能改设备侧的东西：`selinux_hide`/SUSFS 的隐藏面、不要把自建类型塞进
+`appdomain`、挂载与属性面的处理。参考文件做不了这件事。
 
 ## 怎样解读检测器的报告
 

@@ -1,4 +1,4 @@
-﻿#!/usr/bin/env python3
+#!/usr/bin/env python3
 """Pass A integrity check.
 
 Prove that each washed CIL is the captured CIL with exactly the failing

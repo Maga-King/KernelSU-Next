@@ -1,5 +1,14 @@
 这是固定查询参考策略的实验分支，不是修改手机实际执行策略的工具。
 
+2026-11-29：HyperOS 静态参考换成小米 madrid OS4.0.31.0.XEOCNXM 的查询视图。
+输入是固件 init 选中的十份分区 CIL；先删掉该构建不成立的 1,507 条 neverallow/neverallowx 断言
+（其余授权不动），再按本文件 2026-10-04 的配方删掉全部 50 个 permissive 标记和
+system_server、system_server_startup 的 process:execmem。生成脚本
+scripts/hyperos_wash_assertions.py 与 scripts/hyperos_query_view.py，校验脚本
+scripts/hyperos_wash_verify.py；逐条清单见 references/hyperos-madrid-20261129-wash.json。
+与 2026-10-04 那条一样，这只改变查询视图：设备上这 50 个 permissive 域与 system_server 的
+execmem 都没有变化，检测器读活动策略，读不到这里。
+
 2026-10-21：修复参考策略干预真实应用启动的问题。
 移除继承自上游的 setprocattr 拦截，进程域切换全部交回原生 SELinux。
 查询上下文只在参考策略的私有 SID 表内解析，不再向活动策略同步 SID。

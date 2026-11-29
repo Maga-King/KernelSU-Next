@@ -103,25 +103,52 @@
   },
   "wash": {
     "record": "hyperos-madrid-20261129-wash.json",
-    "definition": "The same ten inputs with exactly the 1,507 failing assertion statements deleted; no grant statement changed.",
-    "stimulus": "The report below and the four captured detector APKs' SELinux surface were used only to choose which behaviour to protect, not to edit grants.",
+    "definition": "The same ten inputs with exactly the 1,507 failing assertion statements deleted, then the documented query-view edits: every typepermissive marker and the system-service execmem permission.",
+    "stimulus": "The report below and the four captured detector APKs' SELinux surface were used to choose the query-view edits; no other grant was touched.",
     "result": {
       "assertion_failures_remaining": 0,
       "exit_code": 0,
-      "reference_sha256": "08b7bb99cda050663007419e2de3e7cfc457454d6011fbcb71f5a04d2254b931",
-      "reference_bytes": 3094720,
+      "reference_sha256": "6d28c0b69c09a19d4f3de063463dea3d55fa3a0722bd9cc9d3af14e462138110",
+      "reference_bytes": 3094384,
       "policy_version": 30,
       "classes": 108,
       "access_vector_table_entries": 183630,
-      "permissive_domains": 50,
       "types_and_attributes": 6607,
       "root_injected_types": []
+    },
+    "query_view_edits": {
+      "permissive_markers_removed": 50,
+      "permissive_domains_in_result": 0,
+      "process_execmem_removed_from": [
+        "system_server",
+        "system_server_startup"
+      ],
+      "process_execmem_kept_for": [
+        "appdomain members other than the two above",
+        "app_zygote",
+        "webview_zygote",
+        "zygote"
+      ],
+      "allow_tuples_added_or_removed": 0,
+      "other_permissions_changed": 0
+    },
+    "device_facts_not_in_reference": {
+      "permissive_domains": 50,
+      "includes": [
+        "system_server",
+        "system_app",
+        "platform_app",
+        "priv_app",
+        "radio",
+        "audioserver",
+        "cameraserver"
+      ]
     },
     "shipping_build_comparison": {
       "sha256": "18fed7aec49ca3af00e9e164a12c369edbc78dba1c046d4f92af90f22830f68d",
       "bytes": 3096348,
       "identical_bytes": false,
-      "explanation": "Same grants, same classes, same access vector table. Eleven type attributes that only assertion statements referenced are not materialised by secilc in this build."
+      "explanation": "Same classes, same access vector table size and same permission numbering. Differences are the eleven attributes only assertion statements referenced, the fifty permissive markers, and the two execmem permission removals; all three are described in the wash record."
     }
   },
   "repository_reference": {
@@ -129,8 +156,8 @@
     "record": "hyperos-audit.json",
     "source": "This capture, washed and compiled with neverallow checks enabled.",
     "vendor_mapping_version": "202404",
-    "sha256": "08b7bb99cda050663007419e2de3e7cfc457454d6011fbcb71f5a04d2254b931",
-    "bytes": 3094720,
+    "sha256": "6d28c0b69c09a19d4f3de063463dea3d55fa3a0722bd9cc9d3af14e462138110",
+    "bytes": 3094384,
     "policy_version": 30,
     "previous_build_checked_neverallow": false,
     "built_from_this_capture": true,

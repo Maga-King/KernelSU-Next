@@ -1,4 +1,4 @@
-﻿#!/usr/bin/env python3
+#!/usr/bin/env python3
 """Pass B: detector-facing audit of the washed reference.
 
 Checks the policy facts that the four captured detector APKs can observe
