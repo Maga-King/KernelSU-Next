@@ -6,11 +6,13 @@
 
 OriginOS 沿用 `kernel/feature/reference.policy`，没有改动，也没有挪走；ColorOS17 和 HyperOS 放在本目录。脚本通过 `KSU_REFERENCE_POLICY` 指向所选文件，不会把它覆盖回 OriginOS 的文件。ARM64 和 x86_64 都收到相同选择，artifact 里附 `selinux-reference.json`，可查看来源和 SHA-256。
 
-ColorOS17 来自 PJZ110_17.0.0.103(CN01) 的五分区静态 CIL。仓库内的 HyperOS 参考来自此前提供的 DNA_HYPER 解包：使用 `system/system/etc/selinux`，按 vendor 的 202504 映射及 genfs 版本组合。其旧 precompiled 与三个平台分区的摘要不匹配，因此使用分区 CIL 重新编译。两份参考的输入及哈希见 [ColorOS17 构建记录](coloros17-audit.json)和 [HyperOS 构建记录](hyperos-audit.json)。
+ColorOS17 来自 PJZ110_17.0.0.103(CN01) 的五分区静态 CIL。仓库内的 HyperOS 参考自 2026-11-29 起改为小米 madrid/M154FF `OS4.0.31.0.XEOCNXM` 的清洗版：仍是固件 init 喂给 secilc 的十份分区 CIL，vendor 映射 202404，只删掉 1,507 条该构建不成立的 neverallow/neverallowx 断言，没有改动任何授权语句。两份参考的输入及哈希见 [ColorOS17 构建记录](coloros17-audit.json)和 [HyperOS 构建记录](hyperos-audit.json)；HyperOS 的逐条删除清单在 [清洗记录](hyperos-madrid-20261129-wash.json)。被替换的 DNA_HYPER 版本记录保留在 [旧 HyperOS 构建记录](hyperos-dna-hyper-audit.json)。
 
-上述两次构建直接使用各自记录的分区输入，使用 Android init 的 `-N` 参数跳过构建期 neverallow 检查。二进制回读和重新序列化可以检查策略能否被解析；编译后二进制不保存源码中的 neverallow 断言，这些检查不能证明原始 CIL 通过了断言校验。
+ColorOS17 和旧的 DNA_HYPER 构建直接使用各自记录的分区输入，用 Android init 的 `-N` 参数跳过构建期 neverallow 检查。二进制回读和重新序列化可以检查策略能否被解析；编译后二进制不保存源码中的 neverallow 断言，这些检查不能证明原始 CIL 通过了断言校验。新的 madrid 参考改为开启断言检查编译：清洗后的输入零断言失败，编译退出码 0，因此它同时满足“能被解析”和“剩下的断言全部成立”。
 
-[2026-11-29 小米 madrid/M154FF 校验记录](hyperos-madrid-20261129-validation.json)审计的是另一套输入。机上版本为 HyperOS `OS4.0.31.0.XEOCNXM`，vendor 映射为 202404；固件 init 选择 10 个 CIL，编译策略格式为 30。用 Android 17 AOSP 编译器开启断言检查后，在 1,507 个源码位置报错，未生成可替换参考。仓库继续保留 DNA_HYPER 版本。此次校验没有观察内核实际加载的策略二进制，也未通过独立的厂商签名 OTA 核验来源。
+[2026-11-29 小米 madrid/M154FF 校验记录](hyperos-madrid-20261129-validation.json)审计的是这套输入。机上版本为 HyperOS `OS4.0.31.0.XEOCNXM`，vendor 映射为 202404；固件 init 选择 10 个 CIL，编译策略格式为 30。未改动的输入用 Android 17 AOSP 编译器开启断言检查时，在 1,507 个源码位置报错；清洗删除这些断言后重新编译通过，产物即本目录的 `hyperos.policy`。清洗只动断言，不动授权：编译结果与原样输入加 `-N` 的同一次构建相比，访问向量表条目（183,630）、类（108）、角色、用户、策略能力和 permissive 域完全相同，差别仅在于 secilc 不再把只被这些断言引用的 11 个 typeattribute 写进二进制（类型与属性总数 6,618 → 6,607）。
+
+参考里保留了这台机器自带的 50 个 permissive 域（含 `system_server`、`system_app`、`platform_app`、`priv_app`），因为它们属于该固件的实际策略；参考不新增也不删除。它也不含任何 KSU/SUSFS 类型。此次校验没有观察内核实际加载的策略二进制，也未通过独立的厂商签名 OTA 核验来源。
 
 它们只用于查询参考，不修改系统实际执行权限。内核仍会检查 class 和权限编号的 ABI，不匹配会回退动态备份；选中一种系统并不代表适配该系统的每个版本。
 

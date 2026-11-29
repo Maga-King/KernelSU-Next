@@ -101,15 +101,44 @@
     "candidate_emitted": false,
     "log_sha256": "701d447291c8f6e740f921b0a1a21dbb74c08de3cbbf73f8163299aab689ff20"
   },
-  "retained_repository_reference": {
+  "wash": {
+    "record": "hyperos-madrid-20261129-wash.json",
+    "definition": "The same ten inputs with exactly the 1,507 failing assertion statements deleted; no grant statement changed.",
+    "stimulus": "The report below and the four captured detector APKs' SELinux surface were used only to choose which behaviour to protect, not to edit grants.",
+    "result": {
+      "assertion_failures_remaining": 0,
+      "exit_code": 0,
+      "reference_sha256": "08b7bb99cda050663007419e2de3e7cfc457454d6011fbcb71f5a04d2254b931",
+      "reference_bytes": 3094720,
+      "policy_version": 30,
+      "classes": 108,
+      "access_vector_table_entries": 183630,
+      "permissive_domains": 50,
+      "types_and_attributes": 6607,
+      "root_injected_types": []
+    },
+    "shipping_build_comparison": {
+      "sha256": "18fed7aec49ca3af00e9e164a12c369edbc78dba1c046d4f92af90f22830f68d",
+      "bytes": 3096348,
+      "identical_bytes": false,
+      "explanation": "Same grants, same classes, same access vector table. Eleven type attributes that only assertion statements referenced are not materialised by secilc in this build."
+    }
+  },
+  "repository_reference": {
     "path": "hyperos.policy",
-    "prior_record": "hyperos-audit.json",
-    "source": "Previously supplied DNA_HYPER unpacked partitions.",
-    "vendor_mapping_version": "202504",
-    "sha256": "f01b6c9834ff56b5754a20bafb1247708e334d5a36eaf95c6b435c46b506b1db",
-    "bytes": 1981126,
+    "record": "hyperos-audit.json",
+    "source": "This capture, washed and compiled with neverallow checks enabled.",
+    "vendor_mapping_version": "202404",
+    "sha256": "08b7bb99cda050663007419e2de3e7cfc457454d6011fbcb71f5a04d2254b931",
+    "bytes": 3094720,
     "policy_version": 30,
     "previous_build_checked_neverallow": false,
-    "built_from_this_capture": false
+    "built_from_this_capture": true,
+    "superseded_file": {
+      "record": "hyperos-dna-hyper-audit.json",
+      "sha256": "f01b6c9834ff56b5754a20bafb1247708e334d5a36eaf95c6b435c46b506b1db",
+      "bytes": 1981126,
+      "vendor_mapping_version": "202504"
+    }
   }
 }

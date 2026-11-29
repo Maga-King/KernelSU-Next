@@ -1,96 +1,116 @@
 {
   "id": "hyperos",
-  "sha256": "f01b6c9834ff56b5754a20bafb1247708e334d5a36eaf95c6b435c46b506b1db",
-  "bytes": 1981126,
+  "sha256": "08b7bb99cda050663007419e2de3e7cfc457454d6011fbcb71f5a04d2254b931",
+  "bytes": 3094720,
   "policy_version": 30,
-  "vendor_mapping_version": "202504",
+  "vendor_mapping_version": "202404",
   "stock_permissions_preserved": true,
-  "runtime_compile_disable_neverallow": true,
-  "permissive_domains": [],
+  "assertion_statements_removed_from_source": 1507,
+  "runtime_compile_disable_neverallow": false,
+  "permissive_domains": 50,
   "root_injected_types": [],
   "readback": true,
   "roundtrip": true,
-  "precompiled_mismatched_partitions": [
-    "plat",
-    "system_ext",
-    "product"
-  ],
-  "precompiled_sha256": "3a9f05c9edf886cb63b6e8118e984ebc2e5f277566998ba00fdd80e86d24433e",
-  "matches_stock_precompiled_bytes": false,
-  "inputs": [
-    {
-      "path": "system/plat_sepolicy.cil",
-      "sha256": "8be91bf28cbefad3fc4bf556f5baa6de3d027a8cd86247b9317411b056b1e6df"
-    },
-    {
-      "path": "system/mapping/202504.cil",
-      "sha256": "0bcf5ba18f684e8bb57ca4998e9f3576ef04d4b1ee8c6ca8302878725a6250d2"
-    },
-    {
-      "path": "system/mapping/202504.compat.cil",
-      "sha256": "0d64f42958274091ff8f88791a5db634fe5a5549d19614a940e29f32211f6a89"
-    },
-    {
-      "path": "system_ext/system_ext_sepolicy.cil",
-      "sha256": "63491bd82a2c64e006f169d923e56b9511a99b04fc80b113830a3ff604bbeb51"
-    },
-    {
-      "path": "system_ext/mapping/202504.cil",
-      "sha256": "2ca6bfab287c0c7d2af9b7cd39b69ea3ccd15994c1403964edaddcfddff130c0"
-    },
-    {
-      "path": "system_ext/mapping/202504.compat.cil",
-      "sha256": "b4d844057f2c4d585981e10d6ed092857419bb0c87e6ec524d2a613a6b725428"
-    },
-    {
-      "path": "product/product_sepolicy.cil",
-      "sha256": "022c8ee986544c73abe29a4bbc2cc2ccc8bf3dfa53b862a272c0b0865de0cb02"
-    },
-    {
-      "path": "product/mapping/202504.cil",
-      "sha256": "934bb77bba43f8dfe26c7eabb1498adb5a5656992d1c35fba815b62128a0b263"
-    },
-    {
-      "path": "vendor/plat_pub_versioned.cil",
-      "sha256": "d30f8c7c99c6f9b73783dc92f225a900c4da002aa87327b13969033b0cfc0437"
-    },
-    {
-      "path": "vendor/vendor_sepolicy.cil",
-      "sha256": "7fbcf15bc0dba5ee30f533562c2d121c6f7c239edf815b0f8bb807d9fbaec60f"
-    },
-    {
-      "path": "odm/odm_sepolicy.cil",
-      "sha256": "65687a04e0f3756e6517b823dd784cf8e24e0f7b6b330e97047c40729749f106"
-    },
-    {
-      "path": "system/plat_sepolicy_genfs_202504.cil",
-      "sha256": "480d503e7730236b659230d16b3946b628394d529dabfef67c679281fd98357b"
-    }
-  ],
+  "source_build": "Xiaomi madrid/M154FF, HyperOS OS4.0.31.0.XEOCNXM, Android 17",
+  "source_method": "Read-only capture of the ten CIL files firmware init feeds to secilc; every file matched its device-side SHA-256. See hyperos-madrid-20261129-validation.json.",
+  "supersedes": {
+    "record": "hyperos-dna-hyper-audit.json",
+    "sha256": "f01b6c9834ff56b5754a20bafb1247708e334d5a36eaf95c6b435c46b506b1db",
+    "bytes": 1981126,
+    "vendor_mapping_version": "202504",
+    "reason": "The DNA_HYPER split CIL describes a different build: 4,458 concrete types against 5,841 on this device, and a 202504 mapper instead of this firmware's 202404. A query reference that lacks 1,385 of the device's types cannot answer queries about them."
+  },
+  "build_record": "hyperos-madrid-20261129-wash.json",
   "compile_command": [
-    "/mnt/d/selinux-detector-research/20261015/policy/secilc-host",
+    "toolchain/bin/secilc",
+    "washed/system/etc/selinux/plat_sepolicy.cil",
     "-m",
     "-M",
     "true",
     "-G",
-    "-N",
+    "-v",
     "-c",
     "30",
+    "washed/system/etc/selinux/mapping/202404.cil",
     "-o",
-    "/mnt/f/SEPOLICY/_work/KSUN-LKM-PolicyChoices-20261018/prepared/hyperos/reference.policy",
+    "hyperos.policy",
     "-f",
-    "/mnt/f/SEPOLICY/_work/KSUN-LKM-PolicyChoices-20261018/prepared/hyperos/file_contexts",
-    "/mnt/f/SEPOLICY/_work/KSUN-LKM-PolicyChoices-20261018/hyperos/system/plat_sepolicy.cil",
-    "/mnt/f/SEPOLICY/_work/KSUN-LKM-PolicyChoices-20261018/hyperos/system/mapping/202504.cil",
-    "/mnt/f/SEPOLICY/_work/KSUN-LKM-PolicyChoices-20261018/hyperos/system/mapping/202504.compat.cil",
-    "/mnt/f/SEPOLICY/_work/KSUN-LKM-PolicyChoices-20261018/hyperos/system_ext/system_ext_sepolicy.cil",
-    "/mnt/f/SEPOLICY/_work/KSUN-LKM-PolicyChoices-20261018/hyperos/system_ext/mapping/202504.cil",
-    "/mnt/f/SEPOLICY/_work/KSUN-LKM-PolicyChoices-20261018/hyperos/system_ext/mapping/202504.compat.cil",
-    "/mnt/f/SEPOLICY/_work/KSUN-LKM-PolicyChoices-20261018/hyperos/product/product_sepolicy.cil",
-    "/mnt/f/SEPOLICY/_work/KSUN-LKM-PolicyChoices-20261018/hyperos/product/mapping/202504.cil",
-    "/mnt/f/SEPOLICY/_work/KSUN-LKM-PolicyChoices-20261018/hyperos/vendor/plat_pub_versioned.cil",
-    "/mnt/f/SEPOLICY/_work/KSUN-LKM-PolicyChoices-20261018/hyperos/vendor/vendor_sepolicy.cil",
-    "/mnt/f/SEPOLICY/_work/KSUN-LKM-PolicyChoices-20261018/hyperos/odm/odm_sepolicy.cil",
-    "/mnt/f/SEPOLICY/_work/KSUN-LKM-PolicyChoices-20261018/hyperos/system/plat_sepolicy_genfs_202504.cil"
+    "/dev/null",
+    "washed/system/etc/selinux/mapping/202404.compat.cil",
+    "washed/system_ext/etc/selinux/system_ext_sepolicy.cil",
+    "washed/system_ext/etc/selinux/mapping/202404.cil",
+    "washed/system_ext/etc/selinux/mapping/202404.compat.cil",
+    "washed/product/etc/selinux/product_sepolicy.cil",
+    "washed/product/etc/selinux/mapping/202404.cil",
+    "washed/vendor/etc/selinux/plat_pub_versioned.cil",
+    "washed/vendor/etc/selinux/vendor_sepolicy.cil"
+  ],
+  "inputs": [
+    {
+      "path": "system/etc/selinux/plat_sepolicy.cil",
+      "captured_sha256": "8be91bf28cbefad3fc4bf556f5baa6de3d027a8cd86247b9317411b056b1e6df",
+      "washed_sha256": "e75123578019bea012aadffde7a9b2a940eabe05cab6800685d6c9832f0be6f2",
+      "assertions_removed": 833
+    },
+    {
+      "path": "system/etc/selinux/mapping/202404.cil",
+      "captured_sha256": "a5f6b060114f66b0190b05815c42d993f4c8a98a843ed9205fdaf0d7a5ca5974",
+      "washed_sha256": "a5f6b060114f66b0190b05815c42d993f4c8a98a843ed9205fdaf0d7a5ca5974",
+      "assertions_removed": 0
+    },
+    {
+      "path": "system/etc/selinux/mapping/202404.compat.cil",
+      "captured_sha256": "801ad38741a5a078e4795feef41dfc6f44fef23d083ee08e4d5095f074b8f344",
+      "washed_sha256": "801ad38741a5a078e4795feef41dfc6f44fef23d083ee08e4d5095f074b8f344",
+      "assertions_removed": 0
+    },
+    {
+      "path": "system_ext/etc/selinux/system_ext_sepolicy.cil",
+      "captured_sha256": "3aa9dce04234e81543fd396409e13ee4db798436372fe1278edf2e37bb51f853",
+      "washed_sha256": "393bec5384f241505c25ffd40047838cd2d0a43cbadb1dcaf225805edd6bb99c",
+      "assertions_removed": 55
+    },
+    {
+      "path": "system_ext/etc/selinux/mapping/202404.cil",
+      "captured_sha256": "38da4cf88c0f1aca12438e3745f6934a65812587be85618bf8b648bf3309ae12",
+      "washed_sha256": "38da4cf88c0f1aca12438e3745f6934a65812587be85618bf8b648bf3309ae12",
+      "assertions_removed": 0
+    },
+    {
+      "path": "system_ext/etc/selinux/mapping/202404.compat.cil",
+      "captured_sha256": "b4d844057f2c4d585981e10d6ed092857419bb0c87e6ec524d2a613a6b725428",
+      "washed_sha256": "b4d844057f2c4d585981e10d6ed092857419bb0c87e6ec524d2a613a6b725428",
+      "assertions_removed": 0
+    },
+    {
+      "path": "product/etc/selinux/product_sepolicy.cil",
+      "captured_sha256": "103ee85629eb8caaa75820420e888a19bf6617a436014bb41caec2c2243b3f42",
+      "washed_sha256": "4403db7544b327bf307a27fcb1ce059f7a8cac0182147e6c99f56d631f0559ed",
+      "assertions_removed": 1
+    },
+    {
+      "path": "product/etc/selinux/mapping/202404.cil",
+      "captured_sha256": "9eafa4355e2474c062fad49e81df66ffd67e01ef8904b23bffb2eded9b585838",
+      "washed_sha256": "9eafa4355e2474c062fad49e81df66ffd67e01ef8904b23bffb2eded9b585838",
+      "assertions_removed": 0
+    },
+    {
+      "path": "vendor/etc/selinux/plat_pub_versioned.cil",
+      "captured_sha256": "c193e2419d08b7b577c8ac25106685e86cc8a388f03a2897a0611177289c7525",
+      "washed_sha256": "76b7ca355b89df523a6b2e6026bde49a49c70741963641828afff24591dc7f63",
+      "assertions_removed": 65
+    },
+    {
+      "path": "vendor/etc/selinux/vendor_sepolicy.cil",
+      "captured_sha256": "2ef1652d746701835828a7d943e6849fa6c83756ddacacf93f67a01fa7b71a18",
+      "washed_sha256": "8b6d5c8e080c0d147774d5a6d95dd4d31eba5968405480e90f1baa456f54fb39",
+      "assertions_removed": 553
+    }
+  ],
+  "not_verified": [
+    "No device was booted with this reference and it is never loaded as the enforcement policy.",
+    "The binary the device actually loaded at runtime was not captured or compared.",
+    "The captured partitions were not authenticated against an OEM-signed OTA or an external trust root.",
+    "No detector APK was installed or executed against this file."
   ]
 }

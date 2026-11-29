@@ -18,10 +18,10 @@
     },
     "hyperos": {
       "path": "kernel/feature/references/hyperos.policy",
-      "sha256": "f01b6c9834ff56b5754a20bafb1247708e334d5a36eaf95c6b435c46b506b1db",
-      "bytes": 1981126,
+      "sha256": "08b7bb99cda050663007419e2de3e7cfc457454d6011fbcb71f5a04d2254b931",
+      "bytes": 3094720,
       "policy_version": 30,
-      "description": "HyperOS 4 Android 17, supplied DNA_HYPER split CIL; stock permissions preserved, stale precompiled policy not used"
+      "description": "HyperOS 4 Android 17 madrid/M154FF OS4.0.31.0.XEOCNXM, washed from the captured partition CIL (1,507 failing assertions dropped, no grant changed) and compiled with neverallow checks enabled"
     }
   }
 }

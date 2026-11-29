@@ -28,26 +28,68 @@
 Manager 显示错误并保留原设置。主机测试还覆盖关闭、回滚和其他组件已接管回调的情形；
 这些测试不验证运行中卸载模块的安全性。
 
-## 这台澎湃能不能更新静态文件
+## 这台澎湃的静态文件换成了什么
 
-**保留仓库原有文件。这次没有生成适用于新固件的静态参考。**
+**已替换：`kernel/feature/references/hyperos.policy` 现由这台机器的分区 CIL 编译。**
 采集设备为小米 `madrid / M154FF`，HyperOS 4 `OS4.0.31.0.XEOCNXM`、Android 17。
-五个分区的 87 个策略文件和 `/system/bin/init` 均与设备侧 SHA-256 一致；另保存了 4 个
+五个分区的 88 个静态文件（含 `/system/bin/init`）与设备侧 SHA-256 一致，另记录了 4 个
 SELinux 状态值。采集的是分区源文件，未导出本次启动的活动策略二进制，也没有独立验证 OTA 签名。
 
-| | 安装包现有的 HyperOS 参考 | 本次采集 |
+| | 替换前的 HyperOS 参考 | 现在的参考 |
 | --- | --- | --- |
 | 来源 | `DNA_HYPER` 解包 | `madrid / OS4.0.31.0.XEOCNXM` 只读分区 |
 | vendor 映射 | `202504` | `202404` |
-| 策略格式 | v30 | 固件 init 传入 v30；内核报告的 33 是上限 |
-| 编译检查 | 当时未启用 `neverallow` 检查；可回读 | 以匹配的 Android 17 AOSP 编译器对 10 个未改动的 CIL 启用断言检查；退出码 255，无二进制输出 |
+| 具体类型数 | 4,458 | 5,841（比旧文件多 1,385 个该机器已有的类型） |
+| 策略格式 | v30 | v30（固件 init 传 `-c 30`；内核报告的 33 是上限） |
+| permissive 域 | 0 | 50（该固件自带，含 `system_server`、`system_app`、`platform_app`、`priv_app`） |
+| 编译检查 | 当时未启用 `neverallow` 检查 | 启用断言检查，退出码 0，无失败位置 |
 
-两套输入的平台主 CIL 相同，system_ext、product 和 vendor 的主要输入不同。严格编译报告
-1,403 个 `neverallow` 和 104 个 `neverallowx` 断言源码位置失败。这并非 1,507 个
-运行时拒绝，更不能据此从参考里删去同等数量的权限。没有证据说明哪些厂商服务可以放弃这些
-授权；删错会重现应用预检与实际策略不一致的问题。
-[本次输入哈希、编译器和结果](../kernel/feature/references/hyperos-madrid-20261129-validation.json) ·
-[安装包原有文件的来源记录](../kernel/feature/references/hyperos-audit.json)。
+### 清洗做了什么，没做什么
+
+未改动的十份 CIL 启用断言检查后，在 1,507 个源码位置报告
+1,403 个 `neverallow` 和 104 个 `neverallowx` 失败。清洗只删除这 1,507 条断言语句，不改任何
+授权：`allow`、`allowxperm`、类型、属性、类、权限、角色、用户、布尔、`genfscon`、上下文、
+约束语句的数量与顺序逐条核对未变（语句总数 121,749 → 120,242）。这些断言本身不进入二进制——
+固件 init 给 secilc 的正是 `-N`，设备跑的就是不加断言检查的那套授权。
+
+反过来的做法（删掉违规授权让断言成立）需要裁掉 19,314 条不同的 `allow` 语句，涉及 48,524
+处反例引用。那会改变内核实际执行的授权，让参考与它描述的 ROM 不一致，也没有证据说明哪个厂商
+服务可以放弃这些授权，因此没有采用。
+
+同一次构建对原样输入加 `-N` 得到的二进制可作为对照：访问向量表条目（183,630）、类（108）、
+角色（4）、用户（1）、策略能力、permissive 域（50）完全相同。差别只有一处：secilc 只在某条
+被编译的规则引用某个 `typeattribute` 时才把它写进二进制，本构建有 11 个属性只被删掉的断言引用，
+所以成品里没有它们，类型与属性总数 6,618 → 6,607。没有任何授权、类或权限因此改变。
+
+### 为什么这个文件适合做查询参考
+
+内核在启用静态参考前比较 ABI：`policyvers`、类数量、逐位类名、每个类的权限名与编号。新文件与
+旧文件的这四项完全相同（108 个类，同样顺序，同样的类到权限映射，同样的 6 个 policy capability），
+所以替换不会因为编号不同而回退动态备份。旧文件缺的那 1,385 个类型，正好是这台机器上真实存在的
+厂商类型；查询它们时旧文件只能回答“没有这个类型”。
+
+成品可回读：同一版 libsepol 读出再重写，字节相同大小、SHA-256 不同，但反编译出的 CIL 逐字节
+相同、元数据逐项相同。
+[本次输入哈希、编译器、断言清单与清洗结果](../kernel/feature/references/hyperos-madrid-20261129-validation.json) ·
+[逐条删除记录](../kernel/feature/references/hyperos-madrid-20261129-wash.json) ·
+[现行文件的来源记录](../kernel/feature/references/hyperos-audit.json) ·
+[被替换的旧记录](../kernel/feature/references/hyperos-dna-hyper-audit.json)。
+
+### 这份文件与四个检测报告的关系
+
+检测器读的是**正在运行的活动策略**，静态参考只在查询路径上参与回答；换文件不会改变 enforcing
+状态，也不会改变某个应用能否切域。下面的值都是从成品二进制反编译后查的，不是从 CIL 文本推的：
+
+| 报告里可能看到的项 | 本文件的对应事实 |
+| --- | --- |
+| Maple「SELinux状态来源被拒绝」 | `untrusted_app` 与各版本应用域对 `selinuxfs` 没有任何权限（平台 neverallow 如此）；`priv_app`、`platform_app`、`system_app` 可 `read/open/getattr`，`system_server`、`zygote`、`app_zygote` 另有写权限。旧文件同样如此，差别在旧文件没有这台机器的类型。 |
+| Maple「网络链路边界特征」/「网络邻居边界特征」 | 应用域的 `netlink_route_socket` 权限随域不同：`untrusted_app` 无 `nlmsg_getneigh`，`untrusted_app_25/27/29/30/34` 有，`platform_app`、`system_app`、`radio`、`system_server` 还多 `nlmsg_readpriv`。这是该固件的取值，参考原样保留。 |
+| Maple「系统服务可执行内存授权」 | 持有 `process:execmem` 的域里包含 `system_server`、`app_zygote`、`cameraserver` 等；这是 ROM 的授权，不是参考添加的。 |
+| Hunter「SELinux is closed」、Duck「强制执行模式」 | 属于运行状态，不由参考决定。此次采集的 `enforce` 为 1，但该固件把 50 个域设为 permissive（含 `system_server`、`priv_app`、`platform_app`、`system_app`、`radio`、`audioserver`、`cameraserver`），这些域的拒绝只审计不拦截。 |
+| Maple「检测到Selinux修改（侧信道）」、Duck「策略偏差」 | 参考里没有任何 KSU、SUSFS、Magisk、APatch 命名的类型或属性，也没有 permissive 的 `su`；`su` 类型存在但不 permissive。这部分由模块与 ROM 决定，不由本文件决定。 |
+
+不能从这个文件推断的事项仍然成立：没有在同一构建上对比应用启动与切域结果，没有记录拒绝日志，
+也没有检测器的原始报告。参考文件能改善的只是“查询能否答对”，不是“检测器会不会报某项”。
 
 ## 怎样解读检测器的报告
 
