@@ -11,6 +11,7 @@ on:
       - 'scripts/tests/test_static_reference.py'
       - 'scripts/tests/test_reference_selection.py'
       - 'scripts/tests/test_query_only.py'
+      - 'scripts/tests/selinux_query_lifecycle.c'
       - 'scripts/tests/test_manager_signing.py'
       - 'scripts/prepare_manager_signing.py'
       - 'scripts/verify_manager_apk.py'
@@ -69,6 +70,19 @@ jobs:
           else
             test ! -f feature/static_reference.o
           fi
+      - name: Compile standalone SUSFS and check its SELinux boundary
+        if: matrix.reference == 'n'
+        shell: bash
+        run: |
+          set -euo pipefail
+          ko="$PWD/kernel/susfs/susfs_guard_lkm.ko"
+          make -C "$KDIR" M="$PWD/kernel/susfs" ARCH=arm64 CC=clang LLVM=1 LLVM_IAS=1 -j"$(nproc)" modules 2>&1 | tee susfs-compile.log
+          test -s "$ko"
+          llvm-nm "$ko" > susfs-symbols.txt
+          if grep -E '[[:space:]](susfs_selinux_(hide|ctx)_[[:alnum:]_]+|selinux_setprocattr|selinux_inode_(post_)?setxattr)$' susfs-symbols.txt; then
+            echo "::error::SUSFS must leave SELinux process transitions and label authorization to the native LSM"
+            exit 1
+          fi
       - name: Upload compile result
         if: always()
         uses: actions/upload-artifact@v7
@@ -76,4 +90,5 @@ jobs:
           name: compile-test-only-6.6-static-reference-${{ matrix.source }}-${{ matrix.reference }}
           path: |
             compile.log
+            susfs-compile.log
             test-artifact/

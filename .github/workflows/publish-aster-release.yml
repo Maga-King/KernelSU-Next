@@ -92,7 +92,7 @@ jobs:
 
           | APK suffix | Bundled SELinux query reference |
           | --- | --- |
-          | \`-dynamic.apk\` | Static reference off; uses official dynamic SELinux hide |
+          | \`-dynamic.apk\` | Snapshot of the device policy before this fork applies its SELinux rules |
           | \`-static-HyperOS.apk\` | Static HyperOS (澎湃) reference on |
           | \`-static-ColorOS17.apk\` | Static ColorOS17 reference on |
 

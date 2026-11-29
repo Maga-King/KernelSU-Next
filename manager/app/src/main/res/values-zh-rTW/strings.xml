@@ -270,6 +270,8 @@
   <string name="settings_selinux_hide_summary">阻止應用程式檢測 SELinux 修改</string>
   <string name="settings_selinux_hide_reboot_required">重新啟動後生效</string>
   <string name="settings_selinux_hide_failed">錯誤: %d</string>
+  <string name="settings_selinux_hide_save_failed">變更已生效，但設定未能完整儲存。</string>
+  <string name="settings_selinux_hide_pending_save_failed">變更需要重新啟動才能生效，但設定未能完整儲存。</string>
   <string name="allow_shell">總是給 shell 授予 root 權限</string>
   <string name="allow_shell_summary">總是允許 adb shell 調用 su ，非必要請勿開啟。</string>
   <string name="enable_adb">啟動時強制啟用 ADB 調試</string>

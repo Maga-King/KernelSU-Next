@@ -491,46 +491,58 @@ private fun KernelFeaturesCard(
             var isSelinuxHideEnabled by rememberSaveable {
                 mutableStateOf(Natives.isSelinuxHideEnabled())
             }
+            var selinuxHideBusy by remember { mutableStateOf(false) }
+            var selinuxHideNotice by rememberSaveable { mutableStateOf<Int?>(null) }
             val selinuxHideSummary = when (selinuxHideStatus) {
                 "unsupported" -> stringResource(id = R.string.feature_status_unsupported_summary)
                 "managed" -> stringResource(id = R.string.feature_status_managed_summary)
                 "forced" -> stringResource(id = R.string.feature_status_forced_summary)
-                else -> stringResource(id = R.string.settings_selinux_hide_summary)
+                else -> stringResource(selinuxHideNotice ?: R.string.settings_selinux_hide_summary)
             }
             SwitchItem(
                 icon = Icons.Filled.Policy,
                 title = stringResource(id = R.string.settings_selinux_hide),
                 summary = selinuxHideSummary,
                 checked = isSelinuxHideEnabled,
-                enabled = selinuxHideSupported,
+                enabled = selinuxHideSupported && !selinuxHideBusy,
                 modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)),
                 colors = ListItemDefaults.colors(containerColor = Color.Transparent)
             ) { checked ->
-                scope.launch(Dispatchers.IO) {
-                    val prefsLocal = context.getSharedPreferences("settings", Context.MODE_PRIVATE)
-                    val status = Natives.setSelinuxHideEnabled(checked)
-                    execKsud("feature save", true)
-                    prefsLocal.edit { putInt("selinux_hide_mode", if (checked) 0 else 2) }
-                    isSelinuxHideEnabled = checked
-                    when (status) {
-                        0 -> {}
-                        -OsConstants.EAGAIN -> {
-                            withContext(Dispatchers.Main) {
-                                Toast.makeText(
-                                    context, R.string.settings_selinux_hide_reboot_required,
-                                    Toast.LENGTH_LONG
-                                ).show()
+                if (selinuxHideBusy || checked == isSelinuxHideEnabled) return@SwitchItem
+                selinuxHideBusy = true
+                scope.launch {
+                    try {
+                        val (status, saved) = withContext(Dispatchers.IO) {
+                            val result = Natives.setSelinuxHideEnabled(checked)
+                            if (result != 0 && result != -OsConstants.EAGAIN) {
+                                return@withContext result to false
                             }
-                        }
-
-                        else -> {
-                            withContext(Dispatchers.Main) {
-                                Toast.makeText(
-                                    context, resources.getString(R.string.settings_selinux_hide_failed, status),
-                                    Toast.LENGTH_LONG
-                                ).show()
+                            val persisted = try {
+                                execKsud("feature save", true) &&
+                                    context.getSharedPreferences("settings", Context.MODE_PRIVATE)
+                                        .edit().putInt("selinux_hide_mode", if (checked) 0 else 2).commit()
+                            } catch (e: Exception) {
+                                android.util.Log.w("KernelSuSettings", "Failed to save SELinux setting", e)
+                                false
                             }
+                            result to persisted
                         }
+                        val message = if (status == 0 || status == -OsConstants.EAGAIN) {
+                            isSelinuxHideEnabled = checked
+                            val notice = when {
+                                !saved && status == -OsConstants.EAGAIN -> R.string.settings_selinux_hide_pending_save_failed
+                                !saved -> R.string.settings_selinux_hide_save_failed
+                                status == -OsConstants.EAGAIN -> R.string.settings_selinux_hide_reboot_required
+                                else -> null
+                            }
+                            selinuxHideNotice = notice
+                            notice?.let { resources.getString(it) }
+                        } else {
+                            resources.getString(R.string.settings_selinux_hide_failed, status)
+                        }
+                        message?.let { Toast.makeText(context, it, Toast.LENGTH_LONG).show() }
+                    } finally {
+                        selinuxHideBusy = false
                     }
                 }
             }

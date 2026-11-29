@@ -22,7 +22,6 @@
 #include <ss/services.h>
 #include <ss/mls.h>
 #include <ss/conditional.h>
-#include "avc.h"
 #include "klog.h" // IWYU pragma: keep
 #include "linux/kallsyms.h"
 #include "objsec.h"
@@ -30,9 +29,11 @@
 #include "ksu.h"
 #include "policy/feature.h"
 #include "policy/allowlist.h"
+#include "util.h"
 
 static DEFINE_MUTEX(selinux_hide_mutex);
-static bool ksu_selinux_hide_enabled __read_mostly = false;
+/* feature save reads the requested value, including a deferred (-EAGAIN) enable. */
+static bool ksu_selinux_hide_requested __read_mostly;
 static bool ksu_selinux_hide_running __read_mostly = false;
 static bool ksu_selinux_hide_keep_backup __read_mostly = false;
 
@@ -78,12 +79,7 @@ static void (*context_struct_compute_av_fn)(struct policydb *policydb, struct co
 
 static write_op_fn *context_write, *access_write;
 static write_op_fn orig_context_write, orig_access_write;
-
-#if LINUX_VERSION_CODE >= KERNEL_VERSION(6, 6, 0)
-#define ksu_avc_has_perm_compat(...) avc_has_perm(__VA_ARGS__)
-#else
-#define ksu_avc_has_perm_compat(...) avc_has_perm(&selinux_state, __VA_ARGS__)
-#endif
+static bool context_installed, access_installed;
 
 static bool should_spoof_query(void)
 {
@@ -192,8 +188,9 @@ out:
 
 static ssize_t my_write_context(struct file *file, char *buf, size_t size)
 {
-    if (!should_spoof_query() || context_needs_native_validation(buf, size)) {
-        return orig_context_write(file, buf, size);
+    if (!smp_load_acquire(&ksu_selinux_hide_running) || !should_spoof_query() ||
+        context_needs_native_validation(buf, size)) {
+        return smp_load_acquire(&orig_context_write)(file, buf, size);
     }
     char *canon = NULL;
     u32 sid, len;
@@ -229,8 +226,8 @@ out:
 
 static ssize_t my_write_access(struct file *file, char *buf, size_t size)
 {
-    if (!should_spoof_query()) {
-        return orig_access_write(file, buf, size);
+    if (!smp_load_acquire(&ksu_selinux_hide_running) || !should_spoof_query()) {
+        return smp_load_acquire(&orig_access_write)(file, buf, size);
     }
     char *scon = NULL, *tcon = NULL;
     u32 ssid, tsid, sconlen, tconlen;
@@ -341,9 +338,10 @@ out:
 
 typedef int (*sel_open_handle_status_fn)(struct inode *inode, struct file *filp);
 static sel_open_handle_status_fn orig_sel_open_handle_status, *sel_open_handle_status_slot;
+static bool status_installed;
 static int my_sel_open_handle_status(struct inode *inode, struct file *filp)
 {
-    if (ksu_selinux_hide_enabled && should_spoof_query()) {
+    if (smp_load_acquire(&ksu_selinux_hide_running) && should_spoof_query()) {
         struct page *data = smp_load_acquire(&fake_status);
         if (data) {
             filp->private_data = data;
@@ -351,128 +349,167 @@ static int my_sel_open_handle_status(struct inode *inode, struct file *filp)
         }
     }
 
-    int ret = orig_sel_open_handle_status(inode, filp);
+    int ret = smp_load_acquire(&orig_sel_open_handle_status)(inode, filp);
     if (static_branch_unlikely(&fake_status_initialize_key) && !ret && !READ_ONCE(fake_status)) {
         initialize_fake_status();
     }
     return ret;
 }
 
-static void hook_selinux_status_open();
-static void ksu_selinux_hide_unhook();
+static int hook_selinux_status_open(void);
+/* An already dispatched callback may resume after a slot was restored. Its
+ * native target is published before installation and stays valid across toggles.
+ * Only a successful restore clears the corresponding installed flag.
+ */
+static int install_write_handler(write_op_fn *slot, write_op_fn handler, write_op_fn *native, bool *installed)
+{
+    write_op_fn target = READ_ONCE(*slot);
+    int ret;
+
+    if (*installed)
+        return target == handler ? 0 : -EBUSY;
+    if (!target || target == handler || (*native && *native != target))
+        return -EBUSY;
+    if (!*native)
+        smp_store_release(native, target);
+    ret = ksu_patch_text(slot, &handler, sizeof(handler), KSU_PATCH_TEXT_FLUSH_DCACHE);
+    if (!ret)
+        *installed = true;
+    return ret;
+}
+
+static int restore_handler(bool *installed, void *slot, void *native, size_t size, const char *name,
+                           bool already_native, bool still_ours)
+{
+    int ret;
+
+    if (!*installed)
+        return 0;
+    if (already_native) {
+        *installed = false;
+        return 0;
+    }
+    if (!still_ours) {
+        pr_err("selinux_hide: %s is owned by another handler; leaving it in place\n", name);
+        return -EBUSY;
+    }
+    ret = ksu_patch_text(slot, native, size, KSU_PATCH_TEXT_FLUSH_DCACHE);
+    if (ret)
+        pr_err("selinux_hide: could not restore %s: %d\n", name, ret);
+    else
+        *installed = false;
+    return ret;
+}
+
+static int restore_write_handler(bool *installed, write_op_fn *slot, write_op_fn *native, write_op_fn handler,
+                                 const char *name)
+{
+    write_op_fn target = *installed ? READ_ONCE(*slot) : NULL;
+
+    return restore_handler(installed, slot, native, sizeof(*native), name, target == *native, target == handler);
+}
+
+static int ksu_selinux_hide_unhook(void)
+{
+    sel_open_handle_status_fn target;
+    int ctx, access, status;
+
+    ctx = restore_write_handler(&context_installed, context_write, &orig_context_write, my_write_context, "context");
+    access = restore_write_handler(&access_installed, access_write, &orig_access_write, my_write_access, "access");
+    target = status_installed ? READ_ONCE(*sel_open_handle_status_slot) : NULL;
+    status = restore_handler(&status_installed, sel_open_handle_status_slot, &orig_sel_open_handle_status,
+                             sizeof(orig_sel_open_handle_status), "status", target == orig_sel_open_handle_status,
+                             target == my_sel_open_handle_status);
+    return ctx ? ctx : (access ? access : status);
+}
+
 static int ksu_selinux_hide_enable()
 {
     int ret;
     pr_info("selinux_hide: init selinux hide\n");
-    if (!backup_sepolicy) {
-        pr_err("no backup sepolicy available, please save feature and reboot to retry!\n");
-        return -EAGAIN;
-    }
-    selinux_write_op = find_kernel_symbol_exact("write_op");
     if (!selinux_write_op) {
-        pr_err("selinux_hide: no write_op found!\n");
-        return -ENOSYS;
+        selinux_write_op = find_kernel_symbol_exact("write_op");
+        if (!selinux_write_op) {
+            pr_err("selinux_hide: no write_op found!\n");
+            return -ENOSYS;
+        }
+        security_dump_masked_av_fn = find_kernel_symbol_exact("security_dump_masked_av");
+        if (!security_dump_masked_av_fn)
+            pr_warn("security_dump_masked_av not found!\n");
+        context_struct_compute_av_fn = find_kernel_symbol_exact("context_struct_compute_av");
+        if (!context_struct_compute_av_fn)
+            pr_warn("context_struct_compute_av not found!\n");
     }
-    hook_selinux_status_open();
-
-    security_dump_masked_av_fn = find_kernel_symbol_exact("security_dump_masked_av");
-    if (!security_dump_masked_av_fn) {
-        pr_warn("security_dump_masked_av not found!\n");
-    }
-    context_struct_compute_av_fn = find_kernel_symbol_exact("context_struct_compute_av");
-    if (!context_struct_compute_av_fn) {
-        pr_warn("context_struct_compute_av not found!\n");
-    }
+    ret = hook_selinux_status_open();
+    if (ret)
+        goto unhook;
 
     context_write = &selinux_write_op[SEL_CONTEXT];
-    pr_info("selinux_hide: context_write: 0x%lx [%pSb]\n", (unsigned long)*context_write, *context_write);
-    write_op_fn my = my_write_context;
-    orig_context_write = *context_write;
-    // In-flight query callbacks can outlive unhooking, even after a failed enable.
-    ksu_selinux_hide_keep_backup = true;
-    ret = ksu_patch_text(context_write, &my, sizeof(my), KSU_PATCH_TEXT_FLUSH_DCACHE);
+    ret = install_write_handler(context_write, my_write_context, &orig_context_write, &context_installed);
     if (ret) {
         pr_err("selinux_hide: init: patch_text context_write err: %d\n", ret);
         goto unhook;
     }
 
     access_write = &selinux_write_op[SEL_ACCESS];
-    pr_info("selinux_hide: access_write: 0x%lx [%pSb]\n", (unsigned long)*access_write, *access_write);
-    my = my_write_access;
-    orig_access_write = *access_write;
-    ret = ksu_patch_text(access_write, &my, sizeof(my), KSU_PATCH_TEXT_FLUSH_DCACHE);
+    ret = install_write_handler(access_write, my_write_access, &orig_access_write, &access_installed);
     if (ret) {
         pr_err("selinux_hide: init: patch_text access_write err: %d\n", ret);
         goto unhook;
     }
 
+    /* A reader which observed running may finish after normal disable. */
+    ksu_selinux_hide_keep_backup = true;
     return 0;
 
 unhook:
     ksu_selinux_hide_unhook();
-    return -ENOSYS;
-}
-
-static void ksu_selinux_hide_unhook()
-{
-    int ret;
-    if (orig_context_write) {
-        ret =
-            ksu_patch_text(context_write, &orig_context_write, sizeof(orig_context_write), KSU_PATCH_TEXT_FLUSH_DCACHE);
-        orig_context_write = NULL;
-        if (ret) {
-            pr_err("selinux_hide: exit: patch_text context_write err: %d\n", ret);
-        }
-    }
-    if (orig_access_write) {
-        ret = ksu_patch_text(access_write, &orig_access_write, sizeof(orig_access_write), KSU_PATCH_TEXT_FLUSH_DCACHE);
-        orig_access_write = NULL;
-        if (ret) {
-            pr_err("selinux_hide: exit: patch_text access_write err: %d\n", ret);
-        }
-    }
-    if (sel_open_handle_status_slot && orig_sel_open_handle_status) {
-        ret = ksu_patch_text(sel_open_handle_status_slot, &orig_sel_open_handle_status,
-                             sizeof(orig_sel_open_handle_status), KSU_PATCH_TEXT_FLUSH_DCACHE);
-        orig_sel_open_handle_status = NULL;
-        if (ret) {
-            pr_err("selinux_hide: exit: patch_text sel_open_handle_status err: %d\n", ret);
-        }
-    }
-}
-
-static void ksu_selinux_hide_disable()
-{
-    pr_info("selinux_hide: exit selinux hide\n");
-    ksu_selinux_hide_unhook();
+    return ret;
 }
 
 static int selinux_hide_feature_get(u64 *value)
 {
-    *value = ksu_selinux_hide_enabled ? 1 : 0;
+    *value = READ_ONCE(ksu_selinux_hide_requested);
     return 0;
 }
 
 static int selinux_hide_feature_set(u64 value)
 {
     bool enable = value != 0;
+    bool deferred = false;
     int ret = 0;
     pr_info("selinux_hide: set to %d\n", enable);
     mutex_lock(&selinux_hide_mutex);
-    ksu_selinux_hide_enabled = enable;
     if (enable) {
-        if (!ksu_selinux_hide_running) {
+        if (ksu_selinux_hide_running) {
+            /* A repeated request must not claim success for slots we lost. */
+            if (READ_ONCE(*context_write) != my_write_context || READ_ONCE(*access_write) != my_write_access ||
+                READ_ONCE(*sel_open_handle_status_slot) != my_sel_open_handle_status) {
+                smp_store_release(&ksu_selinux_hide_running, false);
+                ksu_selinux_hide_unhook();
+                ret = -EBUSY;
+            }
+        } else if (!backup_sepolicy) {
+            pr_err("no backup sepolicy available, please save feature and reboot to retry!\n");
+            deferred = true;
+            ret = -EAGAIN;
+        } else {
             ret = ksu_selinux_hide_enable();
             if (!ret) {
-                ksu_selinux_hide_running = true;
+                smp_store_release(&ksu_selinux_hide_running, true);
             }
         }
     } else {
-        if (ksu_selinux_hide_running) {
-            ksu_selinux_hide_disable();
-            ksu_selinux_hide_running = false;
-        }
+        smp_store_release(&ksu_selinux_hide_running, false);
+        ret = ksu_selinux_hide_unhook();
     }
+    if (!ret || deferred)
+        WRITE_ONCE(ksu_selinux_hide_requested, enable);
+    /* Manager reserves EAGAIN for a request accepted for the next boot.
+     * Installation/restoration already logged its original error at the failing slot.
+     */
+    else if (ret == -EAGAIN)
+        ret = -EBUSY;
     mutex_unlock(&selinux_hide_mutex);
     return ret;
 }
@@ -503,50 +540,57 @@ void ksu_selinux_hide_handle_post_fs_data()
     }
 }
 
-static void hook_selinux_status_open()
+static int hook_selinux_status_open(void)
 {
-    if (orig_sel_open_handle_status)
-        return;
+    sel_open_handle_status_fn target, new_fn = my_sel_open_handle_status;
+    int ret;
+
     if (!sel_open_handle_status_slot) {
         struct file_operations *ops = find_kernel_symbol_exact("sel_handle_status_ops");
         if (!ops) {
             pr_err("selinux_hide: sel_handle_status_ops not found, fake status will not work\n");
-            return;
+            return -ENOSYS;
         }
         sel_open_handle_status_slot = &ops->open;
     }
-    sel_open_handle_status_fn new_fn = my_sel_open_handle_status;
-    orig_sel_open_handle_status = *sel_open_handle_status_slot;
-    int ret = ksu_patch_text(sel_open_handle_status_slot, &new_fn, sizeof(new_fn), KSU_PATCH_TEXT_FLUSH_DCACHE);
-    if (ret) {
-        pr_err("selinux_hide: init: patch_text sel_open_handle_status err: %d\n", ret);
-        sel_open_handle_status_slot = NULL;
-        orig_sel_open_handle_status = NULL;
+    target = READ_ONCE(*sel_open_handle_status_slot);
+    if (status_installed)
+        return target == new_fn ? 0 : -EBUSY;
+    if (!target || target == new_fn || (orig_sel_open_handle_status && orig_sel_open_handle_status != target)) {
+        pr_err("selinux_hide: status open handler changed\n");
+        return -EBUSY;
     }
+    if (!orig_sel_open_handle_status)
+        smp_store_release(&orig_sel_open_handle_status, target);
+    ret = ksu_patch_text(sel_open_handle_status_slot, &new_fn, sizeof(new_fn), KSU_PATCH_TEXT_FLUSH_DCACHE);
+    if (ret)
+        pr_err("selinux_hide: init: patch_text sel_open_handle_status err: %d\n", ret);
+    else
+        status_installed = true;
+    return ret;
 }
 
 void __init ksu_selinux_hide_init()
 {
-    if (ksu_register_feature_handler(&selinux_hide_handler)) {
-        pr_err("Failed to register selinux_hide feature handler\n");
-    }
     if (ksu_late_loaded) {
         initialize_fake_status();
     } else {
         static_key_enable(&fake_status_initialize_key.key);
     }
+    /* Boot can continue without the observer. An explicit enable checks it again. */
     hook_selinux_status_open();
+    if (ksu_register_feature_handler(&selinux_hide_handler)) {
+        pr_err("Failed to register selinux_hide feature handler\n");
+    }
 }
 
 void __exit ksu_selinux_hide_exit()
 {
-    mutex_lock(&selinux_hide_mutex);
-    if (ksu_selinux_hide_running) {
-        ksu_selinux_hide_disable();
-        ksu_selinux_hide_running = false;
-    }
-    mutex_unlock(&selinux_hide_mutex);
     ksu_unregister_feature_handler(KSU_FEATURE_SELINUX_HIDE);
+    mutex_lock(&selinux_hide_mutex);
+    smp_store_release(&ksu_selinux_hide_running, false);
+    ksu_selinux_hide_unhook();
+    mutex_unlock(&selinux_hide_mutex);
     mutex_lock(&selinux_state.status_lock);
     if (fake_status)
         __free_page(fake_status);

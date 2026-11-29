@@ -1,0 +1,115 @@
+{
+  "record_type": "offline_split_cil_validation",
+  "date": "2026-11-29",
+  "build": {
+    "manufacturer": "Xiaomi",
+    "device": "madrid",
+    "model": "M154FF",
+    "hyperos_version": "OS4.0.31.0.XEOCNXM",
+    "android": "17",
+    "sdk": 37,
+    "fingerprint": "Xiaomi/madrid/madrid:17/CP2A.260605.016/OS4.0.31.0.XEOCNXM:user/release-keys",
+    "reported_verified_boot_state": "green",
+    "reported_flash_locked": true
+  },
+  "source": {
+    "method": "Read-only capture of files on the installed ROM partitions; all selected files matched their device-side SHA-256.",
+    "active_kernel_policy_binary_observed": false,
+    "independent_oem_signed_ota_verified": false
+  },
+  "firmware_init": {
+    "path": "system/bin/init",
+    "sha256": "9bb24ead728c13c50a5c734e6b3f951c83c7a81d86e2f973b1a1bd4fa9cab020",
+    "elf_build_id": "985667c00327aeb548e6e2aea25968c8",
+    "compiled_policy_version": 30,
+    "kernel_maximum_policy_version": 33,
+    "vendor_mapping_version": "202404",
+    "default_genfs_labels_version": "202404",
+    "optional_files_absent": [
+      "odm/etc/selinux/odm_sepolicy.cil",
+      "system/etc/selinux/plat_sepolicy_genfs_202404.cil"
+    ]
+  },
+  "ordered_input_files": [
+    {
+      "path": "system/etc/selinux/plat_sepolicy.cil",
+      "sha256": "8be91bf28cbefad3fc4bf556f5baa6de3d027a8cd86247b9317411b056b1e6df"
+    },
+    {
+      "path": "system/etc/selinux/mapping/202404.cil",
+      "sha256": "a5f6b060114f66b0190b05815c42d993f4c8a98a843ed9205fdaf0d7a5ca5974"
+    },
+    {
+      "path": "system/etc/selinux/mapping/202404.compat.cil",
+      "sha256": "801ad38741a5a078e4795feef41dfc6f44fef23d083ee08e4d5095f074b8f344"
+    },
+    {
+      "path": "system_ext/etc/selinux/system_ext_sepolicy.cil",
+      "sha256": "3aa9dce04234e81543fd396409e13ee4db798436372fe1278edf2e37bb51f853"
+    },
+    {
+      "path": "system_ext/etc/selinux/mapping/202404.cil",
+      "sha256": "38da4cf88c0f1aca12438e3745f6934a65812587be85618bf8b648bf3309ae12"
+    },
+    {
+      "path": "system_ext/etc/selinux/mapping/202404.compat.cil",
+      "sha256": "b4d844057f2c4d585981e10d6ed092857419bb0c87e6ec524d2a613a6b725428"
+    },
+    {
+      "path": "product/etc/selinux/product_sepolicy.cil",
+      "sha256": "103ee85629eb8caaa75820420e888a19bf6617a436014bb41caec2c2243b3f42"
+    },
+    {
+      "path": "product/etc/selinux/mapping/202404.cil",
+      "sha256": "9eafa4355e2474c062fad49e81df66ffd67e01ef8904b23bffb2eded9b585838"
+    },
+    {
+      "path": "vendor/etc/selinux/plat_pub_versioned.cil",
+      "sha256": "c193e2419d08b7b577c8ac25106685e86cc8a388f03a2897a0611177289c7525"
+    },
+    {
+      "path": "vendor/etc/selinux/vendor_sepolicy.cil",
+      "sha256": "2ef1652d746701835828a7d943e6849fa6c83756ddacacf93f67a01fa7b71a18"
+    }
+  ],
+  "compiler": {
+    "name": "secilc with matching static libsepol",
+    "platform": "WSL Linux x86_64",
+    "source": "https://android.googlesource.com/platform/external/selinux/",
+    "ref": "android17-release",
+    "commit": "a8c5e74f85f869bf236a01ba24181b78f5e39a52",
+    "binary_sha256": "00147d41fc2e1940192546f57c8bb4005734e3a572f6be0a521ec77bc4d50926"
+  },
+  "strict_validation": {
+    "options": [
+      "-m",
+      "-M",
+      "true",
+      "-G",
+      "-v",
+      "-c",
+      "30"
+    ],
+    "neverallow_checks_enabled": true,
+    "original_input_bytes_modified": false,
+    "exit_code": 255,
+    "failed_distinct_source_locations": 1507,
+    "failed_by_assertion_kind": {
+      "neverallow": 1403,
+      "neverallowx": 104
+    },
+    "candidate_emitted": false,
+    "log_sha256": "701d447291c8f6e740f921b0a1a21dbb74c08de3cbbf73f8163299aab689ff20"
+  },
+  "retained_repository_reference": {
+    "path": "hyperos.policy",
+    "prior_record": "hyperos-audit.json",
+    "source": "Previously supplied DNA_HYPER unpacked partitions.",
+    "vendor_mapping_version": "202504",
+    "sha256": "f01b6c9834ff56b5754a20bafb1247708e334d5a36eaf95c6b435c46b506b1db",
+    "bytes": 1981126,
+    "policy_version": 30,
+    "previous_build_checked_neverallow": false,
+    "built_from_this_capture": false
+  }
+}

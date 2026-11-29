@@ -17,7 +17,7 @@ SOURCE = ROOT / 'kernel/feature/selinux_hide.c'
 
 
 def extract_function(source, name):
-    match = re.search(r'static (?:int|bool|ssize_t)\s+' + re.escape(name) + r'\([^;{]*\)\s*\{', source)
+    match = re.search(r'static (?:int|bool|ssize_t|void)\s+' + re.escape(name) + r'\([^;{]*\)\s*\{', source)
     if not match:
         raise AssertionError(f'Production function definition missing: {name}')
     depth = 1
@@ -242,6 +242,8 @@ SCOPE_HARNESS = r'''
 #include <string.h>
 #include <sys/types.h>
 #include <errno.h>
+#define smp_load_acquire(p) (*(p))
+static bool ksu_selinux_hide_running = true;
 typedef uint32_t u32;
 #define PER_USER_RANGE 100000
 #define SYM_TYPES 3
@@ -431,12 +433,60 @@ int main(void)
     app_type.value = 0; ROUTE("u:r:live_app:s0", true, 19); app_type.value = 3;
     denied = 1; ROUTE("u:r:ksu:s0", false, -EACCES); denied = 0;
     domain = "zygote"; ROUTE("u:r:ksu:s0", true, 19);
+    /* A forked child may have its app UID before it has entered its final domain. */
+    ROUTE("u:r:live_app:s0", true, 19);
+    domain = "untrusted_app"; ROUTE("u:r:live_app:s0", true, 19);
+    ROUTE("u:bad:live_app:s0", true, -EINVAL);
     return 0;
 }
 '''
 
 
 class QueryOnlyTests(unittest.TestCase):
+    def test_deferred_enable_and_native_fallback_across_toggles(self):
+        compiler = shutil.which('cc') or shutil.which('clang') or shutil.which('gcc')
+        if not compiler:
+            self.skipTest('A host C compiler is required')
+        source = SOURCE.read_text(encoding='utf-8')
+        funcs = ('my_write_context', 'my_write_access', 'my_sel_open_handle_status',
+                 'install_write_handler', 'restore_handler', 'restore_write_handler', 'ksu_selinux_hide_unhook',
+                 'hook_selinux_status_open', 'ksu_selinux_hide_enable',
+                 'selinux_hide_feature_get', 'selinux_hide_feature_set')
+        body = '\n\n'.join(extract_function(source, name) for name in funcs)
+        template = Path(__file__).with_name('selinux_query_lifecycle.c').read_text(encoding='utf-8')
+        with tempfile.TemporaryDirectory() as temp:
+            path = Path(temp)
+            (path / 'lifecycle.c').write_text(template.replace('/* PRODUCTION_FUNCTIONS */', body),
+                                              encoding='utf-8')
+            result = subprocess.run([compiler, '-std=c11', '-Wall', '-Wextra', '-Werror',
+                                     '-fsanitize=undefined', '-fno-sanitize-recover=all',
+                                     str(path / 'lifecycle.c'), '-o', str(path / 'lifecycle')],
+                                    capture_output=True, text=True)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            for case in ('deferred', 'toggle', 'rollback', 'restore_failure', 'enable_retry', 'changed_owner',
+                         'status_unavailable', 'status_takeover', 'restore_eagain'):
+                with self.subTest(case=case):
+                    result = subprocess.run([str(path / 'lifecycle'), case], capture_output=True, text=True)
+                    self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+
+    def test_susfs_cannot_replace_native_selinux_label_checks(self):
+        # The independent SUSFS module can register hooks even when the KSU core
+        # has none. A generic path veto on setxattr still leaves SELinux in charge
+        # of the label; replacing SELinux's callback or forcing a SID does not.
+        forbidden = re.compile(
+            r'\b(?:setprocattr|selinux_setprocattr|selinux_inode_(?:post_)?setxattr|'
+            r'security_context_to_sid_force)\b|'
+            r'\bKSU_LSM_HOOK_INIT\s*\(\s*inode_(?:post_)?setxattr\b|'
+            r'\.head_name\s*=\s*"inode_(?:post_)?setxattr"'
+        )
+        for path in (ROOT / 'kernel/susfs').rglob('*'):
+            if path.suffix not in {'.c', '.h', '.S'}:
+                continue
+            source = re.sub(r'/\*.*?\*/|//[^\n]*', '', path.read_text(encoding='utf-8'),
+                            flags=re.DOTALL)
+            with self.subTest(path=path.relative_to(ROOT)):
+                self.assertIsNone(forbidden.search(source), 'SUSFS must preserve native SELinux checks')
+
     def test_no_enforcement_hook_or_live_policy_mutation(self):
         source = SOURCE.read_text(encoding='utf-8')
         source = re.sub(r'/\*.*?\*/|//[^\n]*', '', source, flags=re.DOTALL)

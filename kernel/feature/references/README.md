@@ -6,15 +6,17 @@
 
 OriginOS 沿用 `kernel/feature/reference.policy`，没有改动，也没有挪走；ColorOS17 和 HyperOS 放在本目录。脚本通过 `KSU_REFERENCE_POLICY` 指向所选文件，不会把它覆盖回 OriginOS 的文件。ARM64 和 x86_64 都收到相同选择，artifact 里附 `selinux-reference.json`，可查看来源和 SHA-256。
 
-ColorOS17 来自 PJZ110_17.0.0.103(CN01) 的五分区静态 CIL。HyperOS 来自提供的 DNA_HYPER 解包，使用真正的 `system/system/etc/selinux`，并按 vendor 的 202504 映射及 genfs 版本组合。其旧 precompiled 与三个平台分区的摘要不匹配，因此重新编译，没有直接拿缓存。
+ColorOS17 来自 PJZ110_17.0.0.103(CN01) 的五分区静态 CIL。仓库内的 HyperOS 参考来自此前提供的 DNA_HYPER 解包：使用 `system/system/etc/selinux`，按 vendor 的 202504 映射及 genfs 版本组合。其旧 precompiled 与三个平台分区的摘要不匹配，因此使用分区 CIL 重新编译。两份参考的输入及哈希见 [ColorOS17 构建记录](coloros17-audit.json)和 [HyperOS 构建记录](hyperos-audit.json)。
 
-这两套新参考保留原厂权限，没有套用 OriginOS 的清理结果；编译使用 Android init 的 `-N` 参数跳过构建期 neverallow 检查。均做过二进制回读、roundtrip，未发现 KSU/Magisk 动态注入类型。来源和编译记录在各自 audit.json。
+上述两次构建直接使用各自记录的分区输入，使用 Android init 的 `-N` 参数跳过构建期 neverallow 检查。二进制回读和重新序列化可以检查策略能否被解析；编译后二进制不保存源码中的 neverallow 断言，这些检查不能证明原始 CIL 通过了断言校验。
+
+[2026-11-29 小米 madrid/M154FF 校验记录](hyperos-madrid-20261129-validation.json)审计的是另一套输入。机上版本为 HyperOS `OS4.0.31.0.XEOCNXM`，vendor 映射为 202404；固件 init 选择 10 个 CIL，编译策略格式为 30。用 Android 17 AOSP 编译器开启断言检查后，在 1,507 个源码位置报错，未生成可替换参考。仓库继续保留 DNA_HYPER 版本。此次校验没有观察内核实际加载的策略二进制，也未通过独立的厂商签名 OTA 核验来源。
 
 它们只用于查询参考，不修改系统实际执行权限。内核仍会检查 class 和权限编号的 ABI，不匹配会回退动态备份；选中一种系统并不代表适配该系统的每个版本。
 
 2026-10-21 已移除上游的 `setprocattr` 拦截，并取消查询时向活动 SID 表同步。真实应用域切换由原生 SELinux 和当前 ROM 策略处理，即使参考里缺少该 ROM 的域也不再拦截启动。旧内核或旧 LKM 需要重新编译并更新，单换管理器不会修复内核中的旧代码。应用若根据查询结果自行决定行为，仍可能受到返回值影响。
 
-查询入口读取调用者的真实域，覆盖 `appdomain` 和 `app_zygote` 预加载；系统 zygote、其他系统域及多用户的系统 UID 走原生查询。Hunter、Duck、春秋都会在 `app_zygote` 里做检查，因此不能整个跳过该域。
+查询入口读取调用者的真实域，覆盖 `appdomain` 和 `app_zygote`；系统 zygote、其他系统域及多用户的系统 UID 走原生查询。使用应用 zygote 的应用可以在预加载回调中运行代码；具体应用是否使用该路径，需要通过该版本的源码或运行记录确认。
 
 Android 在真正 `setcon()` 前会先调用 `security_check_context()`。为保护启动，`/context` 请求若指定当前 ROM 已知的应用域，交给原始处理器完整验证用户、角色和 MLS；不会只凭类型存在就返回成功，也不会在原生拒绝后改用参考放行。其他上下文、`/access` 权限矩阵和状态查询保留参考视图。模块若把自己的类型加入真实 `appdomain`，该类型也会落入原生上下文校验范围。
 

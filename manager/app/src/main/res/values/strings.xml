@@ -263,6 +263,8 @@
     <string name="settings_selinux_hide_summary">Prevent applications from detecting SELinux modifications</string>
     <string name="settings_selinux_hide_reboot_required">Reboot to take effect</string>
     <string name="settings_selinux_hide_failed">Error: %d</string>
+    <string name="settings_selinux_hide_save_failed">The change took effect, but the setting could not be fully saved.</string>
+    <string name="settings_selinux_hide_pending_save_failed">The change needs a reboot, but the setting could not be fully saved.</string>
     <string name="settings_enable_avc_spoof">AVC spoofing</string>
     <string name="settings_enable_avc_spoof_summary">Fix selinux context leak caused by avc denial in audit log.</string>
     <string name="meta_module">Meta</string>
