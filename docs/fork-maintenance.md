@@ -119,9 +119,10 @@ Manager 对内核已经接受的请求才保存；需要下次启动才能生效
 撤回本模块的查询视图，并且不覆盖第三方的处理器。只有缺少备份导致的延迟请求会向 Manager
 返回 `-EAGAIN`。仅看到开关选中或安装了动态版 APK，不能判断本次启动的实际状态。
 
-小米 madrid 的原始 CIL 未通过严格断言检查（1,507 个源码位置）。清洗版删除了这 1,507 条断言、
-没有改动任何授权，重新编译通过，替换了 HyperOS 静态文件；替换前后的类型覆盖、permissive 域和
-ABI 对比见[清洗与来源记录](../kernel/feature/references/hyperos-madrid-20261129-wash.json)。
+小米 madrid 的原始 CIL 未通过严格断言检查（1,507 个源码位置）。清洗删除了这 1,507 条断言，再按
+既有配方去掉全部 permissive 标记和两个系统域的 `execmem`，其余授权不动；重新编译通过并替换了
+HyperOS 静态文件。类型覆盖、permissive 域、execmem 与 ABI 的前后对比见
+[清洗与来源记录](../kernel/feature/references/hyperos-madrid-20261129-wash.json)。
 
 25 项主机回归均通过（含 C/UBSan、Rust 和 9 种开关/故障场景）。Android 15 / 6.6 ARM64
 DDK 编译通过动态、OriginOS、ColorOS17 及现有 HyperOS 四种配置；静态产物逐字节核对了
