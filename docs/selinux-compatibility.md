@@ -68,8 +68,8 @@ SELinux 状态值。采集的是分区源文件，未导出本次启动的活动
 所以替换不会因为编号不同而回退动态备份。旧文件缺的那 1,385 个类型，正好是这台机器上真实存在的
 厂商类型；查询它们时旧文件只能回答“没有这个类型”。
 
-成品可回读：同一版 libsepol 读出再重写，字节相同大小、SHA-256 不同，但反编译出的 CIL 逐字节
-相同、元数据逐项相同。
+成品可回读：同一版 libsepol 读出再重写，大小仍为 3,094,720 字节、SHA-256 不同，但反编译出的
+CIL 逐字节相同、元数据逐项相同。
 [本次输入哈希、编译器、断言清单与清洗结果](../kernel/feature/references/hyperos-madrid-20261129-validation.json) ·
 [逐条删除记录](../kernel/feature/references/hyperos-madrid-20261129-wash.json) ·
 [现行文件的来源记录](../kernel/feature/references/hyperos-audit.json) ·
