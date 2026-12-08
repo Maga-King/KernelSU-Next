@@ -132,3 +132,18 @@ DDK 编译通过动态、OriginOS、ColorOS17 及现有 HyperOS 四种配置；�
 用户空间验证：Android arm64 的 `ksud` 通过 `cargo check --locked`；Manager 的
 arm64 Preview Kotlin、KSP 和资源编译通过（本机 Gradle 9.8.0、JDK 21、Android SDK 37）。
 这是编译检查，没有打包发布或真机刷入。
+
+## 2026-12-08 同步
+
+从 `4dd24ec4` 合并上游 `b810f4c6`（共同基点 `448405a1`，上游新增 30 个提交）。
+上游在 `364392ff` 将实验性 SUSFS 2.4.0 改动迁出 `dev`（回到与本分支一致的 v2.3.x 基线），
+本次顺带合入其后的 14 个 SUSFS 修复与优化（`sus_path` 无锁 RCU 双哈希索引与重注册替换、
+`lsm_hook` 去除编译期 `sizeof(security_hook_heads)` 边界假设、`create_gate`/`create_vfs`
+就绪与回退修复、out-of-tree `HooKern` 头文件路径修复及 `ANDROID_GKI_VFS_internal` 导入），
+同时保留 `susfs_main.c` 的 19 层诊断索引注释与原生 LSM 边界说明。
+
+KernelSU 主模块与 `ksud` 合入音量上键 3 次触发 `fastbootd` 救援（`KSU_IOCTL_CHECK_FASTBOOTD`）、
+Android 17 / 6.18 的 `ANDROID_GKI_VFS_internal` 命名空间导入、延迟加载关闭 `ksud execve` hook、
+`bootctl` 参数拆解修复、`prop-rs-android` 依赖升级与 UAPI 许可证说明更新。Aster UI、分支签名、
+风险扫描默认关闭、三套静态 SELinux 查询参考（含 11-29 清洗后的 HyperOS madrid 策略）与查询隔离
+边界全部保持不变。
