@@ -1,6 +1,8 @@
 name: Build Manager CI
 
 on:
+  # A dev push with [manager-only] in the head commit builds the signed normal APK
+  # without desktop ksud or Telegram delivery. The marker does not apply to manual runs.
   push:
     branches: [ "dev" ]
     paths:
