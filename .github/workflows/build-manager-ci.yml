@@ -55,6 +55,7 @@ jobs:
       os: ${{ matrix.os }}
 
   build-ksud-extra:
+    if: github.event_name != 'push' || !contains(github.event.head_commit.message, '[manager-only]')
     needs: [build-lkm, build-ksuinit]
     strategy:
       matrix:
@@ -79,7 +80,7 @@ jobs:
     runs-on: ubuntu-latest
     strategy:
       matrix:
-        spoofed: [ false, true ]
+        spoofed: ${{ fromJSON(github.event_name == 'push' && contains(github.event.head_commit.message, '[manager-only]') && '[false]' || '[false,true]') }}
 
     defaults:
       run:
@@ -98,6 +99,7 @@ jobs:
           ./spoof
 
       - name: Setup need_upload
+        if: github.event_name != 'push' || !contains(github.event.head_commit.message, '[manager-only]')
         id: need_upload
         run: |
           if [ ! -z "${{ secrets.BOT_TOKEN }}" ]; then
