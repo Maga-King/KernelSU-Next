@@ -19,6 +19,15 @@ use regex_lite::Regex;
 use crate::assets;
 use crate::feature_id::{FeatureId, parse_feature_id};
 
+// A temporary kernel can run on a vendor image built for another kernel line.
+// Vendor vermagic is only a fallback hint for the running major.minor.
+#[cfg(any(target_os = "android", test))]
+fn kmi_matches_kernel(kmi: &str, major: i32, minor: i32) -> bool {
+    kmi.split('-')
+        .nth(1)
+        .is_some_and(|version| version == format!("{major}.{minor}"))
+}
+
 #[cfg(target_os = "android")]
 mod android {
     use super::Result;
@@ -97,7 +106,13 @@ mod android {
         let output = Command::new("modinfo").arg(modfile).output()?;
         for line in output.stdout.lines().map_while(Result::ok) {
             if line.starts_with("vermagic") {
-                return parse_kmi(&line);
+                let kmi = parse_kmi(&line)?;
+                let (major, minor, _) = get_kernel_version()?;
+                ensure!(
+                    super::kmi_matches_kernel(&kmi, major, minor),
+                    "Vendor module KMI {kmi} does not match the running kernel {major}.{minor}"
+                );
+                return Ok(kmi);
             }
         }
         bail!("Parse KMI from modules failed")
@@ -1229,7 +1244,16 @@ mod block_modules_tests {
 
 #[cfg(test)]
 mod tests {
-    use super::{format_kmi, parse_kmi};
+    use super::{format_kmi, kmi_matches_kernel, parse_kmi};
+
+    #[test]
+    fn vendor_kmi_must_match_running_kernel_line() {
+        assert!(kmi_matches_kernel("android15-6.6", 6, 6));
+        assert!(kmi_matches_kernel("android17-6.18-kg6", 6, 18));
+        assert!(!kmi_matches_kernel("android15-6.6", 7, 3));
+        assert!(!kmi_matches_kernel("android17-6.18-kg6", 6, 1));
+        assert!(!kmi_matches_kernel("", 7, 3));
+    }
 
     #[test]
     fn kmi_without_generation_split_is_unchanged() {
